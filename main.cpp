@@ -9,6 +9,22 @@ using namespace std;
 #include "ManualOverride.h"
 #include "Login.h"
 #include "InputHandler.h"
+
+// Stores a simulated status report for an ADC and passes the same status to the
+// Alarm Controller, so the stored status and the alarm state always agree.
+void injectStatus(int adcID, int status, int time, int loginID, int cred, LogManager& logManager, AlarmController& alarmController) {
+    Log<int> inventoryLog = logManager.generateInventoryLogReport(adcID, loginID, cred);
+    int inventory = -1;
+    for (int i = inventoryLog.getNumOfEntries() - 1; i >= 0; i--) { // keep the latest real inventory
+        if (inventoryLog.getLogEntry(i) != -1) {
+            inventory = inventoryLog.getLogEntry(i);
+            break;
+        }
+    }
+    logManager.storeLogADC(adcID, status, nullptr, time, inventory); // nullptr = no medicine dispensed
+    alarmController.report(adcID, status);
+}
+
 int main() {
     // Create instances of the necessary classes
     LogManager logManager;
@@ -21,28 +37,71 @@ int main() {
     InputHandler inputHandler;
 
     // Example usage of the classes
-    int adcID = 0; // Example ADC ID
+    int adcID = 0; // Currently selected ADC
     int loginID = 123; // Example login ID
-    int credentials = 1; // Example credentials (1 for valid, -1 for invalid)
+    int credentials = 1; // Example credentials (1 for nurse, 2 for technician and -1 for invalid)
+    int time = 1234567890; // Simulated clock, increases with each action
 
 
     login.addRegisteredID(loginID, credentials); // Add a registered login ID for testing
     login.addRegisteredID(456, 2); // Add another registered login ID for testing
-    adcInputHandler.addADC(); // Add an ADC for testing
-   int cred =  login.checkLoginCreds(loginID); // Check login credentials
-    // Generate a status log report
-    logManager.storeLogADC(adcID, 1, "MedicineA", 1234567890, 50); // Store a sample log entry
-    logManager.storeLogADC(adcID, 1, "MedicineB", 1234567891, 30); // Store another sample log entry
-    //logManager.storeLogADC(adcID, 1, "MedicineC", 1234567892, 20); // Store another sample log entry
-    // Log<int> statusLogReport = logManager.generateStatusLogReport(adcID, loginID, credentials);
-    alarmController.registerADC(adcID); // Register the ADC with the AlarmController
-    if (logManager.generateStatusLogReport(adcID, loginID, cred).getNumOfEntries() > 0) {
-        int lastStatus = logManager.generateStatusLogReport(adcID, loginID, cred).getLogEntry(logManager.generateStatusLogReport(adcID, loginID, cred).getNumOfEntries() - 1);
-        alarmController.report(adcID, lastStatus); // Report the last status to the AlarmController
+    adcInputHandler.addADC(); // Add ADC 0 for testing
+    adcInputHandler.addADC(); // Add ADC 1 for testing
+    int cred =  login.login(inputHandler, loginID); // Login screen: returns the role and sets loginID
+    if (cred == -1) { // input ended before anyone logged in
+        cout << "Exiting." << endl;
+        return 0;
     }
-    // Generate a dashboard
-    char userInput = '2'; // Example user input for generating dashboard
-    dashboard.generateDashboard(cred, adcID, 0, alarmController, logManager, userInput, loginID, 1234567890);
 
+    // Sample log entries for each ADC
+    logManager.storeLogADC(0, 1, "MedicineA", time++, 50);
+    logManager.storeLogADC(0, 1, "MedicineB", time++, 30);
+  
+
+    // Register every ADC with the AlarmController and report its last status
+    for (int id = 0; id < adcInputHandler.getNumOfADCs(); id++) {
+        alarmController.registerADC(id);
+        Log<int> statusLog = logManager.generateStatusLogReport(id, loginID, cred);
+        if (statusLog.getNumOfEntries() > 0) {
+            alarmController.report(id, statusLog.getLogEntry(statusLog.getNumOfEntries() - 1));
+        }
+    }
+
+    // Main loop: read the user's choice and run it until they quit
+    bool running = true;
+    while (running) {
+        inputHandler.displayMenu(adcID);
+        char choice = inputHandler.getMenuChoice();
+
+        // Role access: nurses (cred 1) cannot inject faults or recoveries
+        if (cred == 1 && (choice == '3' || choice == '4')) {
+            cout << "Access denied: Nurses cannot use option " << choice << "." << endl;
+            continue;
+        }
+
+        switch (choice) {
+            case '1':
+            case '2':
+                dashboard.generateDashboard(cred, adcID, adcController.getMode(), alarmController, logManager, choice, loginID, time++);
+                break;
+            case '3':
+                cout << "Simulating fault on ADC " << adcID << endl;
+                injectStatus(adcID, AlarmController::FAULT, time++, loginID, cred, logManager, alarmController);
+                break;
+            case '4':
+                cout << "Simulating recovery on ADC " << adcID << endl;
+                injectStatus(adcID, AlarmController::NORMAL, time++, loginID, cred, logManager, alarmController);
+                break;
+            case '5':
+                adcID = inputHandler.getADCID(adcInputHandler.getNumOfADCs());
+                cout << "Selected ADC " << adcID << endl;
+                break;
+            case 'q':
+                running = false;
+                break;
+        }
+    }
+
+    cout << "Exiting." << endl;
     return 0;
 }

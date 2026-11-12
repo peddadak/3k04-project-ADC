@@ -68,4 +68,5 @@ void LogManager::storeLogAccess(int adcID, int loginID, int time){
     ADCstoredLogs[adcID][1].addLogEntry(-1);
     ADCstoredLogs[adcID][2].addLogEntry(time);
     ADCstoredLogs[adcID][3].addLogEntry(loginID);
+    ADCstoredMedicineLogs[adcID][0].addLogEntry(nullptr); // keep medicine log aligned with the other logs
 }

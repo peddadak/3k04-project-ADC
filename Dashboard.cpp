@@ -15,8 +15,14 @@ using namespace std;
         switch(UserInput){
          
           case '1':
-           if(statusLog.getNumOfEntries() > 0){// check if there are any entries in the log 
-                int lastStatus = statusLog.getLogEntry(statusLog.getNumOfEntries() - 1);// Get the last entry for the recent data 
+           if(statusLog.getNumOfEntries() > 0){// check if there are any entries in the log
+                int lastStatus = -1;
+                for(int i = statusLog.getNumOfEntries() - 1; i >= 0; i--){ // Get the latest real status (access entries store -1)
+                    if(statusLog.getLogEntry(i) != -1){
+                        lastStatus = statusLog.getLogEntry(i);
+                        break;
+                    }
+                }
                 if(lastStatus == 0){
                     status ="Faulty";
                 }
@@ -59,9 +65,15 @@ using namespace std;
 
             
 
-            if(inventoryLog.getNumOfEntries() > 0){ // Similar to status
-             recentInventory = inventoryLog.getLogEntry(inventoryLog.getNumOfEntries() - 1);
-             cout<<"Inventory:" << recentInventory <<endl; 
+            recentInventory = -1;
+            for(int i = inventoryLog.getNumOfEntries() - 1; i >= 0; i--){ // Similar to status
+                if(inventoryLog.getLogEntry(i) != -1){
+                    recentInventory = inventoryLog.getLogEntry(i);
+                    break;
+                }
+            }
+            if(recentInventory != -1){
+             cout<<"Inventory:" << recentInventory <<endl;
 
          }
           else{
@@ -79,7 +91,7 @@ using namespace std;
               // Need to see how the medicine log function is implemented
               if(medicineLog.getNumOfEntries() >0){
                 for(int i = medicineLog.getNumOfEntries()-1; i >= 0; i--){ // latest entry first
-                    if (statusLog.getLogEntry(i) == 1) {
+                    if (statusLog.getLogEntry(i) == 1 && medicineLog.getLogEntry(i) != nullptr) { // skip entries with no medicine dispensed
                         cout << medicineLog.getLogEntry(i) << " Quantity: " << inventoryLog.getLogEntry(i)  << endl; 
                     }
                 }
