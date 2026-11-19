@@ -73,9 +73,15 @@ int main() {
         inputHandler.displayMenu(adcID);
         char choice = inputHandler.getMenuChoice();
 
-        // Role access: nurses (cred 1) cannot inject faults or recoveries
-        if (cred == 1 && (choice == '3' || choice == '4')) {
+        // Role access (1 = nurse, 2 = technician)
+        if (cred == 1 && (choice == '3' || choice == '4' || choice == '6')) {
+            // nurses cannot inject faults/recoveries or use manual override
             cout << "Access denied: Nurses cannot use option " << choice << "." << endl;
+            continue;
+        }
+        if (cred == 2 && (choice == '2' || choice == '7')) {
+            // technicians cannot do medicine-related tasks or view patient logs
+            cout << "Access denied: Technicians cannot use option " << choice << "." << endl;
             continue;
         }
 
@@ -95,6 +101,12 @@ int main() {
             case '5':
                 adcID = inputHandler.getADCID(adcInputHandler.getNumOfADCs());
                 cout << "Selected ADC " << adcID << endl;
+                break;
+            case '6':
+                cout << "Manual override: coming soon." << endl;
+                break;
+            case '7':
+                cout << "Patient logs: coming soon." << endl;
                 break;
             case 'q':
                 running = false;

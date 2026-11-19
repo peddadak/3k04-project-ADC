@@ -43,6 +43,8 @@ using namespace std;
       cout << "3 - Inject a simulated fault" << endl;
       cout << "4 - Inject a simulated recovery" << endl;
       cout << "5 - Select another registered ADC" << endl;
+      cout << "6 - Manual override (Technician only)" << endl;
+      cout << "7 - Patient logs (Nurse only)" << endl;
       cout << "q - Exit" << endl;
       cout << "Enter choice: ";
   };
@@ -50,10 +52,10 @@ using namespace std;
      char InputHandler::getMenuChoice() {
       while (true) {
           char choice = getInput();
-          if ((choice >= '1' && choice <= '5') || choice == 'q') {
+          if ((choice >= '1' && choice <= '7') || choice == 'q') {
               return choice;
           }
-          cout << "Invalid choice. Please enter 1-5 or q: ";
+          cout << "Invalid choice. Please enter 1-7 or q: ";
       }
   };
 
