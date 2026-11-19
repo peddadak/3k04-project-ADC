@@ -47,70 +47,79 @@ int main() {
     login.addRegisteredID(456, 2); // Add another registered login ID for testing
     adcInputHandler.addADC(); // Add ADC 0 for testing
     adcInputHandler.addADC(); // Add ADC 1 for testing
-    int cred =  login.login(inputHandler, loginID); // Login screen: returns the role and sets loginID
-    if (cred == -1) { // input ended before anyone logged in
-        cout << "Exiting." << endl;
-        return 0;
-    }
 
     // Sample log entries for each ADC
     logManager.storeLogADC(0, 1, "MedicineA", time++, 50);
     logManager.storeLogADC(0, 1, "MedicineB", time++, 30);
-  
 
     // Register every ADC with the AlarmController and report its last status
+    // (one-time system setup before anyone logs in, so it uses technician credentials)
     for (int id = 0; id < adcInputHandler.getNumOfADCs(); id++) {
         alarmController.registerADC(id);
-        Log<int> statusLog = logManager.generateStatusLogReport(id, loginID, cred);
+        Log<int> statusLog = logManager.generateStatusLogReport(id, 0, 2);
         if (statusLog.getNumOfEntries() > 0) {
             alarmController.report(id, statusLog.getLogEntry(statusLog.getNumOfEntries() - 1));
         }
     }
 
-    // Main loop: read the user's choice and run it until they quit
+    // Outer loop: login screen. Logging out comes back here; 'q' ends the program.
     bool running = true;
     while (running) {
-        inputHandler.displayMenu(adcID);
-        char choice = inputHandler.getMenuChoice();
-
-        // Role access (1 = nurse, 2 = technician)
-        if (cred == 1 && (choice == '3' || choice == '4' || choice == '6')) {
-            // nurses cannot inject faults/recoveries or use manual override
-            cout << "Access denied: Nurses cannot use option " << choice << "." << endl;
-            continue;
-        }
-        if (cred == 2 && (choice == '2' || choice == '7')) {
-            // technicians cannot do medicine-related tasks or view patient logs
-            cout << "Access denied: Technicians cannot use option " << choice << "." << endl;
-            continue;
+        int cred = login.login(inputHandler, loginID); // Login screen: returns the role and sets loginID
+        if (cred == -1) { // input ended before anyone logged in
+            break;
         }
 
-        switch (choice) {
-            case '1':
-            case '2':
-                dashboard.generateDashboard(cred, adcID, adcController.getMode(), alarmController, logManager, choice, loginID, time++);
-                break;
-            case '3':
-                cout << "Simulating fault on ADC " << adcID << endl;
-                injectStatus(adcID, AlarmController::FAULT, time++, loginID, cred, logManager, alarmController);
-                break;
-            case '4':
-                cout << "Simulating recovery on ADC " << adcID << endl;
-                injectStatus(adcID, AlarmController::NORMAL, time++, loginID, cred, logManager, alarmController);
-                break;
-            case '5':
-                adcID = inputHandler.getADCID(adcInputHandler.getNumOfADCs());
-                cout << "Selected ADC " << adcID << endl;
-                break;
-            case '6':
-                cout << "Manual override: coming soon." << endl;
-                break;
-            case '7':
-                cout << "Patient logs: coming soon." << endl;
-                break;
-            case 'q':
-                running = false;
-                break;
+        // Menu loop: read the user's choice and run it until they log out or quit
+        bool loggedIn = true;
+        while (loggedIn) {
+            inputHandler.displayMenu(adcID);
+            char choice = inputHandler.getMenuChoice();
+
+            // Role access (1 = nurse, 2 = technician)
+            if (cred == 1 && (choice == '3' || choice == '4' || choice == '6')) {
+                // nurses cannot inject faults/recoveries or use manual override
+                cout << "Access denied: Nurses cannot use option " << choice << "." << endl;
+                continue;
+            }
+            if (cred == 2 && (choice == '2' || choice == '7')) {
+                // technicians cannot do medicine-related tasks or view patient logs
+                cout << "Access denied: Technicians cannot use option " << choice << "." << endl;
+                continue;
+            }
+
+            switch (choice) {
+                case '1':
+                case '2':
+                    dashboard.generateDashboard(cred, adcID, adcController.getMode(), alarmController, logManager, choice, loginID, time++);
+                    break;
+                case '3':
+                    cout << "Simulating fault on ADC " << adcID << endl;
+                    injectStatus(adcID, AlarmController::FAULT, time++, loginID, cred, logManager, alarmController);
+                    break;
+                case '4':
+                    cout << "Simulating recovery on ADC " << adcID << endl;
+                    injectStatus(adcID, AlarmController::NORMAL, time++, loginID, cred, logManager, alarmController);
+                    break;
+                case '5':
+                    adcID = inputHandler.getADCID(adcInputHandler.getNumOfADCs());
+                    cout << "Selected ADC " << adcID << endl;
+                    break;
+                case '6':
+                    cout << "Manual override: coming soon." << endl;
+                    break;
+                case '7':
+                    cout << "Patient logs: coming soon." << endl;
+                    break;
+                case 'l':
+                    cout << "Logged out." << endl << endl;
+                    loggedIn = false; // back to the login screen
+                    break;
+                case 'q':
+                    loggedIn = false;
+                    running = false;
+                    break;
+            }
         }
     }
 
