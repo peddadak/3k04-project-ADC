@@ -91,7 +91,7 @@ int main() {
             switch (choice) {
                 case '1':
                 case '2':
-                    dashboard.generateDashboard(cred, adcID, adcController.getMode(), alarmController, logManager, choice, loginID, time++);
+                    dashboard.generateDashboard(cred, adcID, manualOverride.getADCMode(adcID), alarmController, logManager, choice, loginID, time++, manualOverride.isAlarmOverridden());
                     break;
                 case '3':
                     cout << "Simulating fault on ADC " << adcID << endl;
@@ -100,14 +100,43 @@ int main() {
                 case '4':
                     cout << "Simulating recovery on ADC " << adcID << endl;
                     injectStatus(adcID, AlarmController::NORMAL, time++, loginID, cred, logManager, alarmController);
+                    // Once every fault is cleared, end the silence so a future fault is not silenced
+                    if (manualOverride.isAlarmOverridden() && alarmController.getState() == AlarmController::State::Idle) {
+                        cout << "All faults cleared: ending alarm silence." << endl;
+                        manualOverride.toggleManualOverrideAlarm();
+                    }
                     break;
                 case '5':
                     adcID = inputHandler.getADCID(adcInputHandler.getNumOfADCs());
                     cout << "Selected ADC " << adcID << endl;
                     break;
                 case '6':
-                    cout << "Manual override: coming soon." << endl;
+                {
+                    // Technician-only (enforced above). Silencing only changes the override,
+                    // never the AlarmController's flags, so the alarm stays shown (SR-MON-06).
+                    bool adcOn = manualOverride.getADCMode(adcID) == ManualOverride::ON;
+                    bool silenced = manualOverride.isAlarmOverridden();
+                    cout << "--- Manual override (ADC " << adcID << ") ---" << endl;
+                    cout << "1 - Turn manual override " << (adcOn ? "OFF" : "ON") << " for this ADC" << endl;
+                    cout << "2 - " << (silenced ? "Unsilence" : "Silence") << " the alarm" << endl;
+                    cout << "Enter choice: ";
+                    char sub = inputHandler.getInput();
+                    if (sub == '1') {
+                        manualOverride.toggleManualOverrideADC(adcID, adcOn ? ManualOverride::OFF : ManualOverride::ON);
+                    }
+                    else if (sub == '2') {
+                        if (!silenced && alarmController.getState() == AlarmController::State::Idle) {
+                            cout << "No active alarm to silence." << endl; // don't allow pre-silencing future alarms
+                        }
+                        else {
+                            manualOverride.toggleManualOverrideAlarm();
+                        }
+                    }
+                    else {
+                        cout << "Invalid choice." << endl;
+                    }
                     break;
+                }
                 case '7':
                     cout << "Patient logs: coming soon." << endl;
                     break;

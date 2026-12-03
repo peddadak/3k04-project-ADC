@@ -2,7 +2,7 @@
 #include <iostream>
 #include <string> 
 using namespace std;
-  void Dashboard::generateDashboard(int credentials, int adcID, int adcMode, AlarmController& alarmStatus, LogManager& logManager, char UserInput, int LoginID, int time){
+  void Dashboard::generateDashboard(int credentials, int adcID, int adcMode, AlarmController& alarmStatus, LogManager& logManager, char UserInput, int LoginID, int time, bool alarmSilenced){
       string status; 
       string mode; 
       string alarm; 
@@ -46,9 +46,13 @@ using namespace std;
             else {
                 mode = "Manual"; 
             }
-            if(alarmStatus.isAlarmActive(adcID)){// Check the alarm status for the ADC 
+            // SR-MON-06: a silenced alarm is still shown as On; silencing never hides it
+            if(alarmStatus.isAlarmActive(adcID) && alarmSilenced){
+                            alarm = "On (silenced by manual override)";
+                }
+            else if(alarmStatus.isAlarmActive(adcID)){// Check the alarm status for the ADC
                             alarm = "On";
-                }             
+                }
                         else{
                             alarm = "Off";
                         }
